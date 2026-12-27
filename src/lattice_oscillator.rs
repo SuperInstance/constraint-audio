@@ -278,7 +278,10 @@ mod tests {
         let loose = osc_loose.generate(0.01);
         let tight = osc_tight.generate(0.01);
         // Different snap thresholds should produce different outputs
-        assert_ne!(loose, tight, "Different snap thresholds should yield different results");
+        assert_ne!(
+            loose, tight,
+            "Different snap thresholds should yield different results"
+        );
     }
 
     #[test]
@@ -288,7 +291,10 @@ mod tests {
         let samples = osc.generate(0.01);
         assert!(!samples.is_empty());
         for &s in &samples {
-            assert!(s.is_finite(), "Zero snap threshold should produce finite output");
+            assert!(
+                s.is_finite(),
+                "Zero snap threshold should produce finite output"
+            );
         }
     }
 

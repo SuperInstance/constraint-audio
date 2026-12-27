@@ -308,7 +308,11 @@ mod tests {
         };
         let buf = env.generate(0.2, 1000.0);
         // With zero attack, first sample should already be at peak or decay
-        assert!(buf[0] >= 0.99, "Zero attack should start at peak, got {}", buf[0]);
+        assert!(
+            buf[0] >= 0.99,
+            "Zero attack should start at peak, got {}",
+            buf[0]
+        );
     }
 
     #[test]
@@ -359,9 +363,12 @@ mod tests {
             release: 0.01,
         };
         let buf = env.generate(0.5, 1000.0); // long sustain
-        // Middle of buffer should be at sustain level
+                                             // Middle of buffer should be at sustain level
         let mid = buf[buf.len() / 2];
-        assert!((mid - 0.3).abs() < 0.01, "Sustain level should be ~0.3, got {mid}");
+        assert!(
+            (mid - 0.3).abs() < 0.01,
+            "Sustain level should be ~0.3, got {mid}"
+        );
     }
 
     #[test]
@@ -398,7 +405,10 @@ mod tests {
         let hi = synth_hi.play_note(60, 120, 0.5);
         let lo_max = lo.iter().fold(0.0f64, |a, &b| a.max(b.abs()));
         let hi_max = hi.iter().fold(0.0f64, |a, &b| a.max(b.abs()));
-        assert!(hi_max > lo_max, "Higher velocity should produce louder output: {hi_max} vs {lo_max}");
+        assert!(
+            hi_max > lo_max,
+            "Higher velocity should produce louder output: {hi_max} vs {lo_max}"
+        );
     }
 
     #[test]
@@ -422,7 +432,11 @@ mod tests {
             };
             let mut synth = ConstraintSynth::with_preset(44100.0, preset);
             let buf = synth.play_note(64, 100, 0.2);
-            assert!(buf.iter().all(|s| s.is_finite()), "Shape {:?} produced non-finite output", shape);
+            assert!(
+                buf.iter().all(|s| s.is_finite()),
+                "Shape {:?} produced non-finite output",
+                shape
+            );
         }
     }
 
@@ -443,7 +457,8 @@ mod tests {
         let presets = builtin_presets();
         assert_eq!(presets.len(), 5, "Should have 5 built-in presets");
         // Verify all have unique names
-        let names: std::collections::HashSet<&str> = presets.iter().map(|p| p.name.as_str()).collect();
+        let names: std::collections::HashSet<&str> =
+            presets.iter().map(|p| p.name.as_str()).collect();
         assert_eq!(names.len(), 5, "All preset names should be unique");
     }
 
