@@ -44,7 +44,10 @@ impl LatticeOscillator {
 
     /// Generate `duration_secs` of audio at the configured sample rate.
     pub fn generate(&mut self, duration_secs: f64) -> Vec<f64> {
-        let num_samples = (duration_secs * self.sample_rate).round() as usize;
+        // NaN, negative or absurdly long input gives no samples.
+        let Some(num_samples) = crate::sample_count(duration_secs, self.sample_rate) else {
+            return Vec::new();
+        };
         let mut output = Vec::with_capacity(num_samples);
         let phase_inc = self.freq / self.sample_rate * self.stretch;
 
@@ -172,7 +175,7 @@ mod tests {
         let samples = osc.generate(0.01);
         assert!(!samples.is_empty());
         for &s in &samples {
-            assert!(s >= -1.1 && s <= 1.1, "Sine sample out of range: {s}");
+            assert!((-1.1..=1.1).contains(&s), "Sine sample out of range: {s}");
         }
     }
 
@@ -181,7 +184,7 @@ mod tests {
         let mut osc = LatticeOscillator::new(220.0, 44100.0, LatticeShape::Square);
         let samples = osc.generate(0.01);
         for &s in &samples {
-            assert!(s >= -1.5 && s <= 1.5, "Square sample out of range: {s}");
+            assert!((-1.5..=1.5).contains(&s), "Square sample out of range: {s}");
         }
     }
 
@@ -190,7 +193,7 @@ mod tests {
         let mut osc = LatticeOscillator::new(440.0, 44100.0, LatticeShape::Saw);
         let samples = osc.generate(0.01);
         for &s in &samples {
-            assert!(s >= -1.5 && s <= 1.5, "Saw sample out of range: {s}");
+            assert!((-1.5..=1.5).contains(&s), "Saw sample out of range: {s}");
         }
     }
 
@@ -200,7 +203,10 @@ mod tests {
         let samples = osc.generate(0.01);
         assert!(!samples.is_empty());
         for &s in &samples {
-            assert!(s >= -1.5 && s <= 1.5, "Eisenstein sample out of range: {s}");
+            assert!(
+                (-1.5..=1.5).contains(&s),
+                "Eisenstein sample out of range: {s}"
+            );
         }
     }
 
@@ -239,7 +245,10 @@ mod tests {
         let samples = osc.generate(0.01);
         assert!(!samples.is_empty());
         for &s in &samples {
-            assert!(s >= -1.5 && s <= 1.5, "Triangle sample out of range: {s}");
+            assert!(
+                (-1.5..=1.5).contains(&s),
+                "Triangle sample out of range: {s}"
+            );
         }
     }
 

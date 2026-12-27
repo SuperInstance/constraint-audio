@@ -56,7 +56,23 @@ impl BiquadFilter {
         f
     }
 
+    /// True if `q` is positive and the cutoff lies between 0 and Nyquist.
+    /// A filter for which this is false outputs silence.
+    pub fn is_valid(&self) -> bool {
+        self.q.is_finite()
+            && self.q > 0.0
+            && self.sample_rate.is_finite()
+            && self.cutoff > 0.0
+            && self.cutoff < self.sample_rate / 2.0
+    }
+
     fn compute_coefficients(&mut self) {
+        // Impossible settings leave every coefficient zero: silence, not noise.
+        if !self.is_valid() {
+            (self.b0, self.b1, self.b2, self.a1, self.a2) = (0.0, 0.0, 0.0, 0.0, 0.0);
+            self.computed = true;
+            return;
+        }
         let w0 = 2.0 * std::f64::consts::PI * self.cutoff / self.sample_rate;
         let cos_w0 = w0.cos();
         let sin_w0 = w0.sin();

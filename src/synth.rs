@@ -29,34 +29,41 @@ impl AdsrEnvelope {
     /// The total envelope length is `duration + release`. Attack ramps 0→1,
     /// decay ramps 1→sustain, sustain holds, release ramps sustain→0.
     pub fn generate(&self, duration: f64, sample_rate: f64) -> Vec<f64> {
-        let total_duration = duration + self.release;
-        let num_samples = (total_duration * sample_rate).round() as usize;
+        // NaN, negative or absurdly long input gives an empty envelope.
+        let Some(num_samples) = crate::sample_count(duration + self.release, sample_rate) else {
+            return Vec::new();
+        };
+        if !(duration >= 0.0 && self.release >= 0.0) {
+            return Vec::new();
+        }
         let mut env = Vec::with_capacity(num_samples);
 
         let attack_samples = (self.attack * sample_rate).round() as usize;
         let decay_samples = (self.decay * sample_rate).round() as usize;
-        let release_samples = (self.release * sample_rate).round() as usize;
-
-        for i in 0..num_samples {
-            let val = if i < attack_samples {
-                // Attack phase
+        let release_samples = num_samples - (duration * sample_rate).round() as usize;
+        let release_start = num_samples - release_samples;
+        let held = |i: usize| {
+            if i < attack_samples {
                 i as f64 / attack_samples.max(1) as f64
-            } else if i < attack_samples + decay_samples {
-                // Decay phase
+            } else if i - attack_samples < decay_samples {
                 let t = (i - attack_samples) as f64 / decay_samples.max(1) as f64;
                 1.0 - t * (1.0 - self.sustain)
-            } else if i < num_samples - release_samples {
-                // Sustain phase
-                self.sustain
             } else {
-                // Release phase
-                let t =
-                    (i - (num_samples - release_samples)) as f64 / release_samples.max(1) as f64;
-                self.sustain * (1.0 - t)
+                self.sustain
+            }
+        };
+        // Release starts from wherever the note had got to when it ended.
+        let level_at_release = held(release_start).clamp(0.0, 1.0);
+
+        for i in 0..num_samples {
+            let val = if i < release_start {
+                held(i)
+            } else {
+                let t = (i - release_start) as f64 / release_samples.max(1) as f64;
+                level_at_release * (1.0 - t)
             };
             env.push(val.clamp(0.0, 1.0));
         }
-
         env
     }
 }
@@ -149,7 +156,7 @@ pub fn builtin_presets() -> Vec<SynthPreset> {
             filter_type: FilterType::Highpass,
             filter_cutoff: 500.0,
             filter_q: 5.0,
-            stretch: 1.3,
+            stretch: 1.0,
             noise_floor: 0.02,
         },
     ]
@@ -327,7 +334,7 @@ mod tests {
         // Should produce valid output without division issues
         assert!(!buf.is_empty());
         for &s in &buf {
-            assert!(s >= 0.0 && s <= 1.0, "ADSR value out of range: {s}");
+            assert!((0.0..=1.0).contains(&s), "ADSR value out of range: {s}");
         }
     }
 
@@ -472,7 +479,7 @@ mod tests {
         };
         let buf = env.generate(0.3, 1000.0);
         for &v in &buf {
-            assert!(v >= 0.0 && v <= 1.0, "Envelope value out of [0,1]: {v}");
+            assert!((0.0..=1.0).contains(&v), "Envelope value out of [0,1]: {v}");
         }
     }
 }
