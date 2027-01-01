@@ -56,7 +56,23 @@ impl BiquadFilter {
         f
     }
 
+    /// True if `q` is positive and the cutoff lies between 0 and Nyquist.
+    /// A filter for which this is false outputs silence.
+    pub fn is_valid(&self) -> bool {
+        self.q.is_finite()
+            && self.q > 0.0
+            && self.sample_rate.is_finite()
+            && self.cutoff > 0.0
+            && self.cutoff < self.sample_rate / 2.0
+    }
+
     fn compute_coefficients(&mut self) {
+        // Impossible settings leave every coefficient zero: silence, not noise.
+        if !self.is_valid() {
+            (self.b0, self.b1, self.b2, self.a1, self.a2) = (0.0, 0.0, 0.0, 0.0, 0.0);
+            self.computed = true;
+            return;
+        }
         let w0 = 2.0 * std::f64::consts::PI * self.cutoff / self.sample_rate;
         let cos_w0 = w0.cos();
         let sin_w0 = w0.sin();
@@ -295,7 +311,10 @@ mod tests {
             let inp = (i as f64 * 0.1).sin();
             let a = f.process(inp);
             let b = f_fresh.process(inp);
-            assert!((a - b).abs() < 1e-12, "After reset, filter should behave like fresh: {a} vs {b}");
+            assert!(
+                (a - b).abs() < 1e-12,
+                "After reset, filter should behave like fresh: {a} vs {b}"
+            );
         }
     }
 
@@ -307,7 +326,10 @@ mod tests {
         cf.process_buffer(&mut buf);
         // With blend=0, output should equal input
         for (i, (orig, out)) in input.iter().zip(buf.iter()).enumerate() {
-            assert!((orig - out).abs() < 1e-12, "Blend=0 should bypass at sample {i}");
+            assert!(
+                (orig - out).abs() < 1e-12,
+                "Blend=0 should bypass at sample {i}"
+            );
         }
     }
 
@@ -348,7 +370,11 @@ mod tests {
 
     #[test]
     fn test_filter_type_serde_roundtrip() {
-        for ft in [FilterType::Lowpass, FilterType::Highpass, FilterType::Bandpass] {
+        for ft in [
+            FilterType::Lowpass,
+            FilterType::Highpass,
+            FilterType::Bandpass,
+        ] {
             let json = serde_json::to_string(&ft).unwrap();
             let back: FilterType = serde_json::from_str(&json).unwrap();
             assert_eq!(ft, back);
@@ -363,9 +389,12 @@ mod tests {
             .map(|i| (2.0 * std::f64::consts::PI * 10000.0 * i as f64 / 44100.0).sin())
             .collect();
         lp.process_buffer(&mut high);
-        let energy: f64 = high[1000..].iter().map(|s| s * s).sum::<f64>()
-            / (high.len() - 1000) as f64;
+        let energy: f64 =
+            high[1000..].iter().map(|s| s * s).sum::<f64>() / (high.len() - 1000) as f64;
         // Energy should be significantly attenuated
-        assert!(energy < 0.1, "LP should attenuate high frequency, energy={energy}");
+        assert!(
+            energy < 0.1,
+            "LP should attenuate high frequency, energy={energy}"
+        );
     }
 }
